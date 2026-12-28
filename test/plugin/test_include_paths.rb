@@ -88,6 +88,21 @@ class IncludePathsTest < Test::Unit::TestCase
     end
   end
 
+  test 'load prefers a literal file in the working directory over a glob match' do
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        File.write('types[1]_pb.rb', <<~RUBY)
+          require 'google/protobuf/duration_pb'
+          File.write('loaded', __FILE__)
+        RUBY
+        File.write('types1_pb.rb', "raise 'unexpected glob match'")
+
+        create_driver({ class_name: 'google.protobuf.Duration', include_paths: ['types[1]_pb.rb'], require_method: 'load' })
+        assert_equal('types[1]_pb.rb', File.basename(File.read('loaded')))
+      end
+    end
+  end
+
   test 'treats a leading tilde in a glob match as a filename' do
     Dir.mktmpdir do |dir|
       Dir.chdir(dir) do

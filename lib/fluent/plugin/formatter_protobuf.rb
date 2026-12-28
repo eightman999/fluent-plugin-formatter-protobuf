@@ -128,7 +128,7 @@ module Fluent
 
       def literal_include_path?(path, base)
         feature = base ? File.expand_path(path, base) : path
-        !$LOAD_PATH.resolve_feature_path(feature).nil?
+        File.file?(feature) || !$LOAD_PATH.resolve_feature_path(feature).nil?
       rescue LoadError
         # Ruby 2.7 and 3.0 raise instead of returning nil for a missing feature.
         false
