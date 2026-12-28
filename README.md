@@ -104,9 +104,11 @@ include_paths ["google/protobuf/duration_pb", "/opt/protos/common_pb.rb", "/opt/
 ```
 
 The plugin processes entries in order and loads each glob's files in sorted order.
+A literal path that Ruby can load takes precedence over glob matches.
 A pattern that matches no files raises a configuration error. Relative globs start
 in the working directory for `require` and in the plugin file's directory for
-`require_relative`. Use explicit entries when dependencies require a specific order.
+`require_relative`. If the generated files import each other, add the
+`protoc --ruby_out` directory to `RUBYLIB`.
 
 ## Tips
 

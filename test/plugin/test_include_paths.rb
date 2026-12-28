@@ -55,7 +55,63 @@ class IncludePathsTest < Test::Unit::TestCase
     end
   end
 
+  test 'resolves a literal extensionless path containing brackets' do
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, 'app[1]'))
+      file = File.join(dir, 'app[1]', 'log_pb')
+      File.write("#{file}.rb", "require 'google/protobuf/duration_pb'")
+      create_driver({ class_name: 'google.protobuf.Duration', include_paths: [file] })
+      assert_loaded("#{file}.rb")
+    end
+  end
+
+  test 'finds a literal file containing brackets on the load path' do
+    with_load_path do |dir|
+      file = File.join(dir, 'types[1]_pb.rb')
+      File.write(file, "require 'google/protobuf/duration_pb'")
+      create_driver({ class_name: 'google.protobuf.Duration', include_paths: [File.basename(file)] })
+      assert_loaded(file)
+    end
+  end
+
+  test 'prefers a literal load path entry over a glob match in the working directory' do
+    with_load_path do |dir|
+      file = File.join(dir, 'events[1]_pb.rb')
+      File.write(file, "require 'google/protobuf/duration_pb'")
+      Dir.mktmpdir do |cwd|
+        Dir.chdir(cwd) do
+          File.write('events1_pb.rb', "raise 'unexpected glob match'")
+          create_driver({ class_name: 'google.protobuf.Duration', include_paths: [File.basename(file)] })
+          assert_loaded(file)
+        end
+      end
+    end
+  end
+
+  test 'treats a leading tilde in a glob match as a filename' do
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        File.write('~a_pb.rb', "require 'google/protobuf/duration_pb'")
+        create_driver({ class_name: 'google.protobuf.Duration', include_paths: ['*_pb.rb'] })
+        assert_loaded('~a_pb.rb')
+      end
+    end
+  end
+
   private
+
+  def assert_loaded(file)
+    assert($LOADED_FEATURES.any? { |path| File.identical?(path, file) }, "Expected Ruby to load #{file}")
+  end
+
+  def with_load_path
+    Dir.mktmpdir do |dir|
+      $LOAD_PATH.unshift(dir)
+      yield dir
+    ensure
+      $LOAD_PATH.delete(dir)
+    end
+  end
 
   def create_driver(conf)
     Fluent::Test::Driver::Formatter.new(Fluent::Plugin::ProtobufFormatter).configure(conf)

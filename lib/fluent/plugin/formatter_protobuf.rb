@@ -117,13 +117,21 @@ module Fluent
       def expand_include_path(path)
         return [path] unless path.match?(/[*?\[{]/)
 
-        base = @require_method == 'require_relative' ? __dir__ : Dir.pwd
-        return [path] if File.file?(File.expand_path(path, base))
+        base = __dir__ if @require_method == 'require_relative'
+        return [path] if literal_include_path?(path, base)
 
-        files = Dir.glob(path, base: base).map { |file| File.expand_path(file, base) }.select { |file| File.file?(file) }
+        files = Dir.glob(path, base: base).map { |file| File.absolute_path(file, base) }.select { |file| File.file?(file) }
         raise Fluent::ConfigError, "No files matched include path '#{path}'" if files.empty?
 
         files.sort
+      end
+
+      def literal_include_path?(path, base)
+        feature = base ? File.expand_path(path, base) : path
+        !$LOAD_PATH.resolve_feature_path(feature).nil?
+      rescue LoadError
+        # Ruby 2.7 and 3.0 raise instead of returning nil for a missing feature.
+        false
       end
     end
   end
